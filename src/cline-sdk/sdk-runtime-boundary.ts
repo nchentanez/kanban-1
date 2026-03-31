@@ -15,7 +15,7 @@ import {
 	type StartSessionInput,
 	type UserInstructionConfigWatcher,
 } from "@clinebot/core";
-import type { LlmsProviders as ClineSdkProviders } from "@clinebot/llms";
+import type * as ClineSdkProviders from "@clinebot/llms/providers";
 import type { BasicLogger } from "@clinebot/shared";
 import { resolveClineDataDir } from "@clinebot/shared/storage";
 import { CLINE_BUILTIN_SLASH_COMMANDS } from "./cline-slash-commands";

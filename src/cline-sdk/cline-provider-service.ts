@@ -461,6 +461,10 @@ export function createClineProviderService() {
 		},
 
 		async getFeaturebaseToken(): Promise<{ featurebaseJwt: string }> {
+			if (!getLastUsedSdkProviderSettings()) {
+				throw new Error("No provider settings configured.");
+			}
+
 			const selectedSettings = getSelectedProviderSettings();
 			if (!selectedSettings) {
 				throw new Error("No provider settings configured.");

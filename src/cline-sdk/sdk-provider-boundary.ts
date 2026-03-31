@@ -25,7 +25,8 @@ import {
 	type OcaOAuthProviderOptions,
 	ProviderSettingsManager,
 } from "@clinebot/core/node";
-import { LlmsProviders, LlmsModels as llmsModels } from "@clinebot/llms";
+import * as llmsModels from "@clinebot/llms/models";
+import * as LlmsProviders from "@clinebot/llms/providers";
 
 export type ManagedClineOauthProviderId = "cline" | "oca" | "openai-codex";
 export type SdkReasoningEffort = NonNullable<NonNullable<LlmsProviders.ProviderSettings["reasoning"]>["effort"]>;

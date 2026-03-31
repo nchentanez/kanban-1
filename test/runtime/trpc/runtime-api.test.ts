@@ -91,12 +91,10 @@ vi.mock("@clinebot/core/node", () => ({
 	},
 }));
 
-vi.mock("@clinebot/llms", () => ({
-	LlmsModels: {
-		CLINE_DEFAULT_MODEL: "anthropic/claude-sonnet-4.6",
-		getAllProviders: llmsModelMocks.getAllProviders,
-		getModelsForProvider: llmsModelMocks.getModelsForProvider,
-	},
+vi.mock("@clinebot/llms/models", () => ({
+	CLINE_DEFAULT_MODEL: "anthropic/claude-sonnet-4.6",
+	getAllProviders: llmsModelMocks.getAllProviders,
+	getModelsForProvider: llmsModelMocks.getModelsForProvider,
 }));
 
 vi.mock("../../../src/server/browser.js", () => ({
@@ -2086,5 +2084,51 @@ describe("createRuntimeApi startTaskSession", () => {
 				workspacePath: "/tmp/repo",
 			}),
 		).rejects.toThrow("Featurebase token requires a Cline provider.");
+	});
+
+	it("getFeaturebaseToken retries after OAuth refresh when first attempt fails", async () => {
+		const api = createRuntimeApi({
+			getActiveWorkspaceId: vi.fn(() => "workspace-1"),
+			loadScopedRuntimeConfig: vi.fn(async () => createRuntimeConfigState()),
+			setActiveRuntimeConfig: vi.fn(),
+			getScopedTerminalManager: vi.fn(async () => ({}) as never),
+			getScopedClineTaskSessionService: vi.fn(async () => createClineTaskSessionServiceMock() as never),
+			resolveInteractiveShellCommand: vi.fn(),
+			runCommand: vi.fn(),
+		});
+		setSelectedProviderSettings({
+			provider: "cline",
+			auth: {
+				accessToken: "workos:stale-access",
+				refreshToken: "oauth-refresh",
+				accountId: "acct-1",
+				expiresAt: 1_700_000_000_000,
+			},
+		});
+
+		// First attempt fails (e.g. expired token)
+		clineAccountMocks.fetchFeaturebaseToken.mockRejectedValueOnce(new Error("Unauthorized"));
+
+		// OAuth refresh returns fresh credentials
+		oauthMocks.getValidClineCredentials.mockResolvedValueOnce({
+			access: "fresh-access",
+			refresh: "fresh-refresh",
+			expires: 1_800_000_000_000,
+			accountId: "acct-1",
+		});
+
+		// Second attempt succeeds with refreshed token
+		clineAccountMocks.fetchFeaturebaseToken.mockResolvedValueOnce({
+			featurebaseJwt: "refreshed-jwt-456",
+		});
+
+		const response = await api.getFeaturebaseToken({
+			workspaceId: "workspace-1",
+			workspacePath: "/tmp/repo",
+		});
+
+		expect(response).toEqual({ featurebaseJwt: "refreshed-jwt-456" });
+		expect(clineAccountMocks.fetchFeaturebaseToken).toHaveBeenCalledTimes(2);
+		expect(oauthMocks.getValidClineCredentials).toHaveBeenCalledTimes(1);
 	});
 });
